@@ -1,13 +1,16 @@
 {
-  "id": "example.external-counter",
-  "name": "计数器示例",
-  "description": "在功能入口中记录并保存计数。",
+  "id": "fluxgild.today-ai-block",
+  "name": "今日 AI 方块",
+  "description": "在「今日」页加一块自定义面板，用你自己的 prompt 让 AI 每天生成一次内容。",
   "categories": [
-    "page"
+    "ai"
   ],
   "keywords": [
-    "计数",
-    "打卡"
+    "今日",
+    "AI",
+    "每日",
+    "prompt",
+    "简报"
   ],
   "locales": [
     "zh-CN",
@@ -16,32 +19,38 @@
   ],
   "i18n": {
     "zh-TW": {
-      "name": "計數器範例",
-      "description": "在功能入口中記錄並儲存計數。",
+      "name": "今日 AI 方塊",
+      "description": "在「今天」頁加一塊自訂面板，用你自己的 prompt 讓 AI 每天生成一次內容。",
       "keywords": [
-        "計數",
-        "打卡"
+        "今天",
+        "AI",
+        "每日",
+        "prompt",
+        "簡報"
       ]
     },
     "en-US": {
-      "name": "Counter Example",
-      "description": "Track and save a counter from a dedicated feature entry.",
+      "name": "Today AI Block",
+      "description": "Add a custom panel to your Today page that generates content once a day from your own prompt.",
       "keywords": [
-        "counter",
-        "check-in"
+        "today",
+        "AI",
+        "daily",
+        "prompt",
+        "briefing"
       ]
     }
   },
-  "version": "1.2.7",
+  "version": "1.0.3",
+  "permissions": [
+    "ai:chat",
+    "todos:read",
+    "calendar:read",
+    "cards:read"
+  ],
   "targets": {
     "desktop": {
-      "minAppVersion": "0.70.0"
-    },
-    "android": {
-      "minAppVersion": "0.2.4"
-    },
-    "ios": {
-      "minAppVersion": "0.2.4"
+      "minAppVersion": "0.71.0"
     }
   }
 }

@@ -1,9 +1,102 @@
-/* SVG 随样式内联，安装后无需额外复制资源。 */
-.example-counter::before {
-  content: "";
-  display: block;
-  width: 20px;
-  height: 20px;
-  background: var(--tau-accent);
-  mask: url("./counter.svg") center / contain no-repeat;
+/* 只作用于本插件的选择器，前缀统一为 today-ai-。 */
+.today-ai-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.today-ai-block__text {
+  margin: 0;
+  white-space: pre-wrap;
+  line-height: 1.6;
+  color: var(--tau-ink-1);
+}
+
+.today-ai-block__muted {
+  margin: 0;
+  color: var(--tau-ink-3);
+}
+
+.today-ai-block__error {
+  margin: 0;
+  color: var(--tau-danger);
+}
+
+.today-ai-block__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.today-ai-block__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.today-ai-block__meta {
+  color: var(--tau-ink-3);
+  font-size: 12px;
+}
+
+.today-ai-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.today-ai-settings__field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.today-ai-settings__label {
+  font-weight: 500;
+  color: var(--tau-ink-1);
+}
+
+.today-ai-settings__hint {
+  color: var(--tau-ink-3);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.today-ai-settings__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.today-ai-settings__error {
+  margin: 0;
+  color: var(--tau-danger);
+}
+
+.today-ai-settings__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.today-ai-settings__history {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.today-ai-settings__historyDate {
+  color: var(--tau-ink-3);
+  font-size: 12px;
+}
+
+.today-ai-settings__historyText {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+  line-height: 1.6;
 }
