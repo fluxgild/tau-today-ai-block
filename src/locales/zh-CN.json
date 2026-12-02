@@ -22,7 +22,6 @@
   "retry": "重试",
   "regenerate": "重新生成",
   "openSettings": "设置",
-  "partial": "数据不完整（权限、读取上限或输入预算）",
   "settingsTitle": "今日方块设置",
   "settingsDescription": "设置面板标题、提示词，以及要交给 AI 的数据。",
   "openSettingsFull": "打开今日方块设置",

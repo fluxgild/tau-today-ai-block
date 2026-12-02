@@ -129,10 +129,11 @@ function startOfTomorrow(now: Date): number {
 }
 
 async function gatherTodos(context: PluginContext, now: Date): Promise<TodoRecord[]> {
+  // 多取一条，用来判断「是不是真的还有更多」；否则刚好等于上限时会误报被截断
   const page = await context.data.todos.query({
     completed: false,
     source: "all",
-    limit: SOURCE_LIMITS.todos,
+    limit: SOURCE_LIMITS.todos + 1,
   });
   const rows = page.items.slice();
   // 先按「是否逾期/今天到期」分组，再按优先级和截止时间排，让模型先看到最急的。
@@ -144,7 +145,7 @@ async function gatherTodos(context: PluginContext, now: Date): Promise<TodoRecor
       priorityRank(a.priority) - priorityRank(b.priority) ||
       dueRank(a.dueAt) - dueRank(b.dueAt),
   );
-  return rows.slice(0, SOURCE_LIMITS.todos).map(todo => ({
+  return rows.slice(0, SOURCE_LIMITS.todos + 1).map(todo => ({
     title: shortText(todo.title, 240),
     dueAt: shortText(todo.dueAt, 80),
     priority: shortText(todo.priority, 20),
@@ -157,11 +158,16 @@ async function gatherCalendar(
   start: string,
   end: string,
 ): Promise<CalendarRecord[]> {
-  const page = await context.data.calendar.query({ view: "display", start, end, limit: SOURCE_LIMITS.calendar });
+  const page = await context.data.calendar.query({
+    view: "display",
+    start,
+    end,
+    limit: SOURCE_LIMITS.calendar + 1,
+  });
   const rows = page.items
     .slice()
     .sort((a, b) => String(a.start ?? "").localeCompare(String(b.start ?? "")))
-    .slice(0, SOURCE_LIMITS.calendar);
+    .slice(0, SOURCE_LIMITS.calendar + 1);
   return rows.map(event => ({
     title: shortText(event.title, 240),
     start: shortText(event.start, 80),
@@ -172,9 +178,9 @@ async function gatherCalendar(
 async function gatherCards(context: PluginContext, now: Date): Promise<CardRecord[]> {
   const page = await context.data.cards.query({
     updatedAfter: now.getTime() - 7 * 86_400_000,
-    limit: SOURCE_LIMITS.cards,
+    limit: SOURCE_LIMITS.cards + 1,
   });
-  return page.items.slice(0, SOURCE_LIMITS.cards).map(card => ({
+  return page.items.slice(0, SOURCE_LIMITS.cards + 1).map(card => ({
     title: shortText(card.title, 240),
     tags: readTags(card.tags),
   }));
@@ -244,10 +250,14 @@ export async function gatherContext(
     }
     try {
       const rows = await readers[key]();
+      // 多取的那一条说明确实还有更多；它本身不进 payload
+      // readers 已把数组写进 payload.data，pop 会就地改同一个数组
+      const hasMore = rows.length > SOURCE_LIMITS[key];
+      if (hasMore) rows.pop();
       const taken = rows.length;
       payload.coverage[key] = {
-        // 取满了上限，说明很可能还有更多没读到
-        status: taken >= SOURCE_LIMITS[key] ? "possibly_truncated" : "fetched",
+        // fetched 表示「至少读到这么多」，多取的那条只用于判断，不计入
+        status: hasMore ? "possibly_truncated" : "fetched",
         fetched: taken,
         included: taken,
       };

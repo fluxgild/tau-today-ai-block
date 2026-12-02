@@ -133,8 +133,6 @@ export function createTodayPanel(engine: TodayEngine, openSettings: () => void) 
     }
 
     const { briefing } = state;
-    // 资料不完整（没授权、读取超限、被预算截断）要明确标出来，不要让人以为「今天没事」
-    const incomplete = briefing.partial || briefing.skipped.length > 0;
     return (
       <div className="today-ai-block">
         <p className="today-ai-block__text">{briefing.text}</p>
@@ -144,7 +142,6 @@ export function createTodayPanel(engine: TodayEngine, openSettings: () => void) 
               hour: "2-digit",
               minute: "2-digit",
             })}
-            {incomplete ? ` · ${t("partial")}` : ""}
           </span>
           <Button
             size="sm"

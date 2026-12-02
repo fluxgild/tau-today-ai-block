@@ -22,7 +22,6 @@
   "retry": "Retry",
   "regenerate": "Regenerate",
   "openSettings": "Settings",
-  "partial": "Data incomplete — permissions, read limits or input budget",
   "settingsTitle": "Today block settings",
   "settingsDescription": "Set the panel title, your prompt, and which data the AI receives.",
   "openSettingsFull": "Open Today block settings",
