@@ -35,5 +35,5 @@
   "clearHistory": "Clear results",
   "clearConfirm": "Delete all saved briefings?",
   "cancel": "Cancel",
-  "sourceLimitNote": "Reads up to {todos} todos, {calendar} calendar events and {cards} cards."
+  "sourceLimitNote": "Reads up to {{todos}} todos, {{calendar}} calendar events and {{cards}} cards."
 }

@@ -35,5 +35,5 @@
   "clearHistory": "清除结果",
   "clearConfirm": "删除所有已保存的简报？",
   "cancel": "取消",
-  "sourceLimitNote": "最多读取 {todos} 项待办、{calendar} 项日程、{cards} 张卡片。"
+  "sourceLimitNote": "最多读取 {{todos}} 项待办、{{calendar}} 项日程、{{cards}} 张卡片。"
 }
