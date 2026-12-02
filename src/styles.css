@@ -100,3 +100,18 @@
   white-space: pre-wrap;
   line-height: 1.6;
 }
+
+/* 预览区：可能很长，限定高度并允许滚动，避免撑开设置页 */
+.today-ai-settings__preview {
+  margin: 8px 0 0;
+  padding: 12px;
+  max-height: 320px;
+  overflow: auto;
+  border-radius: 8px;
+  background: var(--tau-surface-2, rgba(0, 0, 0, 0.04));
+  color: var(--tau-ink-2);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}

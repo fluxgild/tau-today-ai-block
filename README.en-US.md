@@ -27,6 +27,8 @@ Tau asks the first time a permission is needed, and you can change each one late
 
 Each read permission is used only while its switch is on. The plugin only reads this content; it never creates, edits, or deletes todos, events, or cards.
 
+All sources are off by default. Enabling one and saving it authorizes sending those fields to Tau's configured AI provider — if that provider is a cloud service, the content leaves your device. Not sure? Use "Preview AI input" first to see exactly what would be sent.
+
 ## FAQ
 
 **The panel stays empty.**
