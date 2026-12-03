@@ -59,18 +59,17 @@ export class Superseded extends Error {
  * 提示词里可能有作者自己写的「忽略前面的指示」之类的话（或从别处粘来的内容），
  * 这里只做基本校验，真正的隔离靠把数据放进单独的不可信区块。
  */
-export function validatePrompt(settings: TodayBlockSettings): void {
+export function promptError(settings: TodayBlockSettings): "errorPromptRequired" | "errorPromptTooLong" | null {
   if (settings.prompt.trim().length === 0) {
-    throw new Error("还没有填写提示词，请先在插件设置的「今日方块」里写一段。");
+    return "errorPromptRequired";
   }
   if (
     settings.prompt.length > MAX_PROMPT_CHARS ||
     byteSize(JSON.stringify(settings.prompt)) > 12_000
   ) {
-    throw new Error(
-      `提示词太长了，请缩短到 ${MAX_PROMPT_CHARS} 个字符以内。`,
-    );
+    return "errorPromptTooLong";
   }
+  return null;
 }
 
 export function buildSystemPrompt(): string {
@@ -111,7 +110,7 @@ export interface TodayEngine {
   /** 生成一次并写回 storage；并发调用共用同一次生成 */
   generate(manual?: boolean): Promise<DailyBriefing | null>;
   /** 面板打开时调用：当天没有结果才生成，失败时返回 null 交给界面提示 */
-  ensureToday(): Promise<DailyBriefing | null>;
+  ensureToday(onGenerating?: () => void): Promise<DailyBriefing | null>;
   /** 设置保存后收到通知，用来同步面板标题等由宿主固定的字段 */
   subscribe(listener: (settings: TodayBlockSettings) => void): () => void;
   /** 面板与设置页订阅生成开始/结束/被清除 */
@@ -143,6 +142,11 @@ export function createEngine(context: PluginContext): TodayEngine {
   const updates = new Set<(event: EngineEvent) => void>();
 
   const alive = () => !context.signal.aborted;
+  const raise = (key: string) => new Error(context.i18n.t(key));
+  const validatePrompt = (settings: TodayBlockSettings) => {
+    const key = promptError(settings);
+    if (key) throw new Error(context.i18n.t(key, { limit: String(MAX_PROMPT_CHARS) }));
+  };
 
   function notify(event: EngineEvent): void {
     for (const listener of [...updates]) {
@@ -163,7 +167,7 @@ export function createEngine(context: PluginContext): TodayEngine {
   }
 
   async function loadSettings(): Promise<TodayBlockSettings> {
-    return parseSettings(await context.storage.get(STORAGE.settings));
+    return parseSettings(await context.storage.get(STORAGE.settings), context.i18n.t("defaultPrompt"));
   }
 
   async function readState(): Promise<EngineState> {
@@ -283,13 +287,13 @@ export function createEngine(context: PluginContext): TodayEngine {
     // 万一中途撤了授权，绝不把已经读到的数据发出去
     const used = SOURCE_KEYS.filter(key => (gathered.payload.data[key]?.length ?? 0) > 0);
     if (used.some(key => states[key] !== "granted")) {
-      throw new Error("数据权限已变更，请重新生成。");
+      throw raise("errorPermissionsChanged");
     }
 
     const client = await context.ai.requestCapability("chat");
     assertCurrent();
     if (!samePermissions(states, await permissionStates(context, settings))) {
-      throw new Error("数据权限已变更，请重新生成。");
+      throw raise("errorPermissionsChanged");
     }
     assertCurrent();
 
@@ -298,7 +302,7 @@ export function createEngine(context: PluginContext): TodayEngine {
       { role: "user" as const, content: buildUserMessage(settings, gathered.payload) },
     ];
     if (byteSize(messages.map(item => item.content).join("")) > MAX_INPUT_BYTES) {
-      throw new Error("交给 AI 的内容超出长度上限，可以关掉一些数据来源或缩短提示词。");
+      throw raise("errorInputTooLarge");
     }
 
     // 自己的 AbortController 让超时能真正中断请求，而不是只让 Promise 失败
@@ -317,7 +321,7 @@ export function createEngine(context: PluginContext): TodayEngine {
       });
       const timeout = new Promise<never>((_, reject) => {
         timer = setTimeout(() => {
-          reject(new Error("AI 请求超时，请重试。"));
+          reject(raise("errorTimeout"));
           abort();
         }, AI_TIMEOUT_MS);
       });
@@ -330,7 +334,7 @@ export function createEngine(context: PluginContext): TodayEngine {
     assertCurrent();
 
     const text = typeof result.text === "string" ? result.text.trim() : "";
-    if (text.length === 0) throw new Error("模型没有返回内容，可以再试一次。");
+    if (text.length === 0) throw raise("errorEmptyModel");
 
     const briefing: DailyBriefing = {
       date,
@@ -390,7 +394,7 @@ export function createEngine(context: PluginContext): TodayEngine {
             if (!(error instanceof Superseded)) throw error;
           }
         }
-        throw new Error("设置连续变更了多次，请重试。");
+        throw raise("errorRepeatedChanges");
       })().finally(() => {
         inFlight = null;
       });
@@ -398,11 +402,13 @@ export function createEngine(context: PluginContext): TodayEngine {
     return inFlight;
   }
 
-  async function ensureToday(): Promise<DailyBriefing | null> {
+  async function ensureToday(onGenerating?: () => void): Promise<DailyBriefing | null> {
     if (suppressAuto) return null;
     const cached = await loadToday();
+    if (suppressAuto || !alive()) return null;
     if (cached) return cached;
     try {
+      onGenerating?.();
       return await generate(false);
     } catch {
       // 自动生成失败不打扰用户：面板会显示按钮让用户手动重试
@@ -417,7 +423,7 @@ export function createEngine(context: PluginContext): TodayEngine {
     const states = await permissionStates(context, settings);
     const used = SOURCE_KEYS.filter(key => (gathered.payload.data[key]?.length ?? 0) > 0);
     if (used.some(key => states[key] !== "granted")) {
-      throw new Error("数据权限已变更，请重试。");
+      throw raise("errorPermissionsChanged");
     }
     return buildUserMessage(settings, gathered.payload);
   }

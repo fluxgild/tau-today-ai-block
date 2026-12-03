@@ -37,7 +37,8 @@
 
 .today-ai-block__meta {
   color: var(--tau-ink-3);
-  font-size: 12px;
+  font-size: var(--tau-text-meta);
+  font-variant-numeric: tabular-nums;
 }
 
 .today-ai-settings {
@@ -59,14 +60,16 @@
 
 .today-ai-settings__hint {
   color: var(--tau-ink-3);
-  font-size: 12px;
+  font-size: var(--tau-text-sm);
   line-height: 1.5;
 }
 
-.today-ai-settings__row {
+.today-ai-settings__controls {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 .today-ai-settings__error {
@@ -92,10 +95,16 @@
 
 .today-ai-settings__historyDate {
   color: var(--tau-ink-3);
-  font-size: 12px;
+  font-size: var(--tau-text-sm);
+}
+
+.today-ai-settings__history > li + li {
+  border-top: 1px solid var(--tau-line-2);
+  padding-top: 12px;
 }
 
 .today-ai-settings__historyText {
+  color: var(--tau-ink-1);
   margin: 4px 0 0;
   white-space: pre-wrap;
   line-height: 1.6;
@@ -107,10 +116,12 @@
   padding: 12px;
   max-height: 320px;
   overflow: auto;
-  border-radius: 8px;
-  background: var(--tau-surface-2, rgba(0, 0, 0, 0.04));
+  border: 1px solid var(--tau-line-1);
+  border-radius: var(--tau-radius-sm);
+  background: var(--tau-bg-page);
+  font-family: var(--tau-font-mono);
   color: var(--tau-ink-2);
-  font-size: 12px;
+  font-size: var(--tau-text-sm);
   line-height: 1.5;
   white-space: pre-wrap;
   word-break: break-word;

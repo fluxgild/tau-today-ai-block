@@ -4,7 +4,7 @@
  * 打开时先读当天结果；没有就生成一次（每天首次打开）。生成期间改设置或清除结果会把这次生成作废，
  * 界面用 sequence 号丢弃过期回调，避免旧结果盖住新状态。
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import { useI18n, type PluginHomePanelProps } from "@tau/plugins";
 import { Button } from "@tau/ui";
 import type { TodayEngine } from "./engine";
@@ -12,6 +12,7 @@ import type { DailyBriefing } from "./settings";
 import { messages } from "./i18n";
 
 type PanelState =
+  | { kind: "checking" }
   | { kind: "loading" }
   | { kind: "ready"; briefing: DailyBriefing }
   | { kind: "empty" }
@@ -20,7 +21,7 @@ type PanelState =
 export function createTodayPanel(engine: TodayEngine, openSettings: () => void) {
   return function TodayPanel(_props: PluginHomePanelProps) {
     const { t } = useI18n(messages);
-    const [state, setState] = useState<PanelState>({ kind: "loading" });
+    const [state, setState] = useState<PanelState>({ kind: "checking" });
     const [busy, setBusy] = useState(false);
     const mounted = useRef(false);
     /** 每次刷新 +1；异步回来时号码对不上就说明已经过期 */
@@ -30,9 +31,11 @@ export function createTodayPanel(engine: TodayEngine, openSettings: () => void) 
       const id = ++sequence.current;
       const current = () => mounted.current && sequence.current === id;
       setBusy(true);
-      setState({ kind: "loading" });
+      setState({ kind: manual ? "loading" : "checking" });
       try {
-        const briefing = manual ? await engine.generate() : await engine.ensureToday();
+        const briefing = manual ? await engine.generate() : await engine.ensureToday(() => {
+          if (current()) setState({ kind: "loading" });
+        });
         if (current()) setState(briefing ? { kind: "ready", briefing } : { kind: "empty" });
       } catch (error) {
         if (current()) {
@@ -43,7 +46,8 @@ export function createTodayPanel(engine: TodayEngine, openSettings: () => void) 
       }
     }, []);
 
-    const runGenerate = () => {
+    const runGenerate = (event: MouseEvent) => {
+      event.stopPropagation();
       void refresh(true);
     };
 
@@ -88,11 +92,11 @@ export function createTodayPanel(engine: TodayEngine, openSettings: () => void) 
       };
     }, [refresh]);
 
-    if (state.kind === "loading") {
+    if (state.kind === "loading" || state.kind === "checking") {
       return (
         <div className="today-ai-block">
           <p className="today-ai-block__muted" role="status">
-            {t("generating")}
+            {t(state.kind === "loading" ? "generating" : "loading")}
           </p>
         </div>
       );
@@ -108,7 +112,7 @@ export function createTodayPanel(engine: TodayEngine, openSettings: () => void) 
             <Button size="sm" variant="secondary" onClick={runGenerate} loading={busy}>
               {t("retry")}
             </Button>
-            <Button size="sm" variant="ghost" onClick={openSettings}>
+            <Button size="sm" variant="ghost" onClick={event => { event.stopPropagation(); openSettings(); }}>
               {t("openSettings")}
             </Button>
           </div>
@@ -123,9 +127,6 @@ export function createTodayPanel(engine: TodayEngine, openSettings: () => void) 
           <div className="today-ai-block__actions">
             <Button size="sm" variant="secondary" onClick={runGenerate} loading={busy}>
               {t("generate")}
-            </Button>
-            <Button size="sm" variant="ghost" onClick={openSettings}>
-              {t("openSettings")}
             </Button>
           </div>
         </div>

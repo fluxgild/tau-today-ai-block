@@ -5,12 +5,14 @@
  * 所有会写数据的操作都串行执行，避免连点造成两次保存互相覆盖。
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useI18n, type PluginSettingsProps } from "@tau/plugins";
-import { Button, NumberInput, Switch, Textarea } from "@tau/ui";
-import type { TodayEngine } from "./engine";
+import { useI18n, useSettingsDraft, type PluginSettingsProps } from "@tau/plugins";
+import { Button, ConfirmDialog, Input, Loading, NumberInput, SettingRow, Switch, Textarea } from "@tau/ui";
+import { promptError, type TodayEngine } from "./engine";
 import { messages } from "./i18n";
 import {
   MAX_OUTPUT_TOKENS,
+  MAX_PROMPT_CHARS,
+  parseSettings,
   SOURCE_KEYS,
   SOURCE_LIMITS,
   SOURCE_PERMISSIONS,
@@ -25,7 +27,7 @@ export function createSettingsPage(engine: TodayEngine) {
   return function SettingsPage({ context }: PluginSettingsProps) {
     const { t } = useI18n(messages);
     const [draft, setDraft] = useState<TodayBlockSettings | null>(null);
-    const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
+    const [committed, setCommitted] = useState<TodayBlockSettings | null>(null);
     const [permissions, setPermissions] = useState<PermissionMap | null>(null);
     const [history, setHistory] = useState<HistoryEntry[]>([]);
     const [error, setError] = useState<string | null>(null);
@@ -87,6 +89,7 @@ export function createSettingsPage(engine: TodayEngine) {
           if (!active) return;
           draftRef.current = value;
           setDraft(value);
+          setCommitted(value);
         })
         .catch(value => {
           if (active) showError(value);
@@ -109,7 +112,6 @@ export function createSettingsPage(engine: TodayEngine) {
       draftRef.current = { ...draftRef.current, ...patch };
       setDraft(draftRef.current);
       setPreview(null);
-      setSaveState("idle");
     };
 
     const toggleSource = (key: SourceKey, value: boolean) => {
@@ -117,9 +119,12 @@ export function createSettingsPage(engine: TodayEngine) {
       update({ sources: { ...draftRef.current.sources, [key]: value } });
     };
 
-    /** 同一时间只允许一个写操作，避免连点 */
-    const execute = async (task: () => Promise<void>) => {
-      if (actionRef.current) return;
+    /** 同一时间只允许一个操作；宿主保存遇到错误时需要收到拒绝而不是成功。 */
+    const execute = async (task: () => Promise<void>, propagate = false) => {
+      if (actionRef.current) {
+        if (propagate) throw new Error(t("errorBusy"));
+        return;
+      }
       actionRef.current = true;
       setWorking(true);
       setError(null);
@@ -127,24 +132,57 @@ export function createSettingsPage(engine: TodayEngine) {
         await task();
       } catch (value) {
         showError(value);
-        setSaveState("idle");
+        if (propagate) throw value;
       } finally {
         actionRef.current = false;
-        setWorking(false);
+        if (!context.signal.aborted) setWorking(false);
       }
     };
 
-    const save = () =>
+    const persist = async () => {
+      const draftNow = draftRef.current;
+      if (!draftNow) return false;
+      const changed = await engine.saveSettings(draftNow);
+      if (!context.signal.aborted) {
+        const normalized = parseSettings(draftNow);
+        draftRef.current = normalized;
+        setDraft(normalized);
+        setCommitted(normalized);
+      }
+      return changed;
+    };
+
+    const save = (propagate = false) =>
       execute(async () => {
-        if (!draftRef.current) return;
-        setSaveState("saving");
-        const changed = await engine.saveSettings(draftRef.current);
-        setSaveState("saved");
-        // 只有影响生成的部分变了才重做，单纯改标题不消耗 AI
-        if (changed) await engine.ensureToday();
-        await refreshPermissions();
-        setHistory(await engine.loadHistory());
-      });
+        const changed = await persist();
+        // 設定已寫入。後續產生失敗不應讓宿主誤以為設定沒有儲存。
+        if (changed) void engine.ensureToday().catch(showError);
+      }, propagate);
+
+    const changes = draft && committed ? [
+      ...(draft.title !== committed.title ? [{ label: t("titleLabel") }] : []),
+      ...(draft.prompt !== committed.prompt ? [{ label: t("prompt") }] : []),
+      ...SOURCE_KEYS.filter(key => draft.sources[key] !== committed.sources[key])
+        .map(key => ({ label: t(`source_${key}`) })),
+      ...(draft.maxOutputTokens !== committed.maxOutputTokens ? [{ label: t("maxTokens") }] : []),
+    ] : [];
+    const invalidPrompt = draft ? promptError(draft) : null;
+    const hostDraft = useSettingsDraft({
+      dirty: changes.length > 0,
+      changes,
+      errors: invalidPrompt ? 1 : 0,
+      onInvalid: () => {
+        if (invalidPrompt) setError(t(invalidPrompt, { limit: String(MAX_PROMPT_CHARS) }));
+      },
+      save: () => save(true),
+      reset: () => {
+        if (!committed) return;
+        draftRef.current = committed;
+        setDraft(committed);
+        setPreview(null);
+        setError(null);
+      },
+    });
 
     const grant = (key: SourceKey) =>
       execute(async () => {
@@ -160,12 +198,8 @@ export function createSettingsPage(engine: TodayEngine) {
 
     const regenerate = () =>
       execute(async () => {
-        const draftNow = draftRef.current;
-        if (!draftNow) return;
-        setSaveState("saving");
-        const changed = await engine.saveSettings(draftNow);
-        setSaveState("saved");
-        // 设置变了就以新设置为准重做一次；没变就是用户主动要重新生成
+        const changed = changes.length > 0 ? await persist() : false;
+        // 设置变了就共享自动生成；没变就是用户主动要重新生成。
         if (changed) await engine.ensureToday();
         else await engine.generate();
         await refreshPermissions();
@@ -177,8 +211,7 @@ export function createSettingsPage(engine: TodayEngine) {
         await engine.clearHistory();
         setHistory([]);
         setPreview(null);
-        setClearConfirm(false);
-      });
+      }, true);
 
     const showPreview = () =>
       execute(async () => {
@@ -188,14 +221,17 @@ export function createSettingsPage(engine: TodayEngine) {
         await refreshPermissions();
       });
 
-    if (!draft) return <p>{error ?? t("loading")}</p>;
+    if (!draft) {
+      return error
+        ? <p className="today-ai-settings__error" role="alert">{error}</p>
+        : <Loading label={t("loading")} minHeight={80} />;
+    }
 
     return (
       <div className="today-ai-settings">
         <label className="today-ai-settings__field">
           <span className="today-ai-settings__label">{t("titleLabel")}</span>
-          <Textarea
-            rows={2}
+          <Input
             maxLength={40}
             value={draft.title}
             placeholder={t("defaultPanelTitle")}
@@ -208,7 +244,8 @@ export function createSettingsPage(engine: TodayEngine) {
           <span className="today-ai-settings__label">{t("prompt")}</span>
           <Textarea
             rows={6}
-            maxLength={4000}
+            aria-invalid={Boolean(invalidPrompt)}
+            maxLength={MAX_PROMPT_CHARS}
             disabled={working}
             value={draft.prompt}
             placeholder={t("promptPlaceholder")}
@@ -227,41 +264,43 @@ export function createSettingsPage(engine: TodayEngine) {
               cards: String(SOURCE_LIMITS.cards),
             })}
           </span>
-          {SOURCE_KEYS.map(key => (
-            <div className="today-ai-settings__row" key={key}>
-              <Switch
-                checked={draft.sources[key]}
+          <div>
+            {SOURCE_KEYS.map(key => (
+              <SettingRow key={key} title={t(`source_${key}`)}>
+                <div className="today-ai-settings__controls">
+                  {draft.sources[key] && permissions !== null && permissions[key] !== "granted" ? (
+                    <Button size="sm" variant="ghost" disabled={working} onClick={() => void grant(key)}>
+                      {t("grant")}
+                    </Button>
+                  ) : null}
+                  <Switch
+                    aria-label={t(`source_${key}`)}
+                    checked={draft.sources[key]}
+                    disabled={working}
+                    onCheckedChange={value => toggleSource(key, value)}
+                  />
+                </div>
+              </SettingRow>
+            ))}
+            <SettingRow title={t("maxTokens")} description={t("maxTokensHint")}>
+              <NumberInput
+                aria-label={t("maxTokens")}
+                value={draft.maxOutputTokens}
                 disabled={working}
-                onCheckedChange={value => toggleSource(key, value)}
-                label={t(`source_${key}`)}
+                min={MAX_OUTPUT_TOKENS.min}
+                max={MAX_OUTPUT_TOKENS.max}
+                onValueChange={value =>
+                  update({
+                    maxOutputTokens: Math.min(
+                      MAX_OUTPUT_TOKENS.max,
+                      Math.max(MAX_OUTPUT_TOKENS.min, value ?? MAX_OUTPUT_TOKENS.min),
+                    ),
+                  })
+                }
               />
-              {draft.sources[key] && permissions?.[key] !== "granted" ? (
-                <Button size="sm" variant="ghost" disabled={working} onClick={() => void grant(key)}>
-                  {t("grant")}
-                </Button>
-              ) : null}
-            </div>
-          ))}
+            </SettingRow>
+          </div>
         </div>
-
-        <label className="today-ai-settings__field">
-          <span className="today-ai-settings__label">{t("maxTokens")}</span>
-          <NumberInput
-            value={draft.maxOutputTokens}
-            disabled={working}
-            min={MAX_OUTPUT_TOKENS.min}
-            max={MAX_OUTPUT_TOKENS.max}
-            onValueChange={value =>
-              update({
-                maxOutputTokens: Math.min(
-                  MAX_OUTPUT_TOKENS.max,
-                  Math.max(MAX_OUTPUT_TOKENS.min, value ?? MAX_OUTPUT_TOKENS.min),
-                ),
-              })
-            }
-          />
-          <span className="today-ai-settings__hint">{t("maxTokensHint")}</span>
-        </label>
 
         {error ? (
           <p className="today-ai-settings__error" role="alert">
@@ -270,15 +309,14 @@ export function createSettingsPage(engine: TodayEngine) {
         ) : null}
 
         <div className="today-ai-settings__actions">
-          <Button onClick={() => void save()} disabled={working} loading={saveState === "saving"}>
-            {t("save")}
-          </Button>
-          <Button variant="secondary" disabled={working} onClick={() => void regenerate()}>
+          {!hostDraft && (
+            <Button onClick={() => void save()} disabled={working || changes.length === 0 || Boolean(invalidPrompt)}>
+              {t("save")}
+            </Button>
+          )}
+          <Button variant="secondary" disabled={working || Boolean(invalidPrompt)} onClick={() => void regenerate()}>
             {t("generateNow")}
           </Button>
-          {saveState === "saved" ? (
-            <span className="today-ai-settings__hint">{t("saved")}</span>
-          ) : null}
         </div>
 
         <div className="today-ai-settings__field">
@@ -302,17 +340,16 @@ export function createSettingsPage(engine: TodayEngine) {
           <Button variant="secondary" disabled={working} onClick={() => setClearConfirm(true)}>
             {t("clearHistory")}
           </Button>
-          {clearConfirm ? (
-            <div className="today-ai-settings__actions">
-              <span>{t("clearConfirm")}</span>
-              <Button disabled={working} onClick={() => void clear()}>
-                {t("clearHistory")}
-              </Button>
-              <Button variant="ghost" disabled={working} onClick={() => setClearConfirm(false)}>
-                {t("cancel")}
-              </Button>
-            </div>
-          ) : null}
+          <ConfirmDialog
+            open={clearConfirm}
+            onOpenChange={setClearConfirm}
+            title={t("clearConfirm")}
+            description={t("historyPrivacy")}
+            confirmText={t("clearHistory")}
+            cancelText={t("cancel")}
+            danger
+            onConfirm={clear}
+          />
         </div>
 
         {history.length > 0 ? (

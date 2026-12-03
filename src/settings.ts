@@ -138,8 +138,8 @@ export function isSourceKey(value: unknown): value is SourceKey {
   return typeof value === "string" && SOURCE_KEYS.includes(value as SourceKey);
 }
 
-export function parseSettings(raw: unknown): TodayBlockSettings {
-  if (!isRecord(raw)) return { ...DEFAULT_SETTINGS, sources: { ...DEFAULT_SETTINGS.sources } };
+export function parseSettings(raw: unknown, defaultPrompt = DEFAULT_PROMPT): TodayBlockSettings {
+  if (!isRecord(raw)) return { ...DEFAULT_SETTINGS, prompt: defaultPrompt, sources: { ...DEFAULT_SETTINGS.sources } };
 
   // 只有带当前授权版本的设置才沿用来源选择；旧数据回到全关闭，等于重新征求同意。
   const sources: Record<SourceKey, boolean> = { ...DEFAULT_SETTINGS.sources };
@@ -157,7 +157,7 @@ export function parseSettings(raw: unknown): TodayBlockSettings {
 
   return {
     title: readString(raw.title, "").trim().slice(0, 40),
-    prompt: readString(raw.prompt, DEFAULT_SETTINGS.prompt),
+    prompt: readString(raw.prompt, defaultPrompt),
     sources,
     // 写回时带上版本号，否则下一次读取会把来源选择当成旧数据丢掉。
     consentVersion: CONSENT_VERSION,

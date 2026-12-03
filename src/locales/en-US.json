@@ -34,5 +34,14 @@
   "clearHistory": "Clear results",
   "clearConfirm": "Delete all saved briefings?",
   "cancel": "Cancel",
-  "sourceLimitNote": "Reads up to {{todos}} todos, {{calendar}} calendar events and {{cards}} cards."
+  "sourceLimitNote": "Reads up to {{todos}} todos, {{calendar}} calendar events and {{cards}} cards.",
+  "defaultPrompt": "Based on today's todos and calendar, give me three lines: one thing to do first, one thing I might overlook, and one practical suggestion.",
+  "errorPromptRequired": "Enter a prompt first.",
+  "errorPromptTooLong": "The prompt is too long. Keep it within {{limit}} characters.",
+  "errorPermissionsChanged": "Data permissions changed. Try again.",
+  "errorInputTooLarge": "The AI input is too long. Turn off some data sources or shorten the prompt.",
+  "errorTimeout": "The AI request timed out. Try again.",
+  "errorEmptyModel": "The model returned no content. Try again.",
+  "errorRepeatedChanges": "Settings changed several times in a row. Try again.",
+  "errorBusy": "Another action is still running. Try again in a moment."
 }

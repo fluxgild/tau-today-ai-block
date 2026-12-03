@@ -34,8 +34,8 @@ All sources are off by default. Enabling one and saving it authorizes sending th
 **The panel stays empty.**
 Check that the prompt is not empty and that Tau has a chat model configured. The plugin reuses Tau's chat model assignment, so there is no API key to fill in.
 
-**It says some data is not authorized.**
-You turned on a data source but did not grant read access. Use "Allow access" in the settings, or change it under Permissions on the plugin page.
+**Some data seems to be missing from the result.**
+Use "Preview AI input" to check which sources lacked permission, failed to load, or hit a limit. Use "Allow access" in settings if needed. The panel does not show a separate incomplete-data banner.
 
 **I want a different result today.**
 Use "Regenerate" in the panel. That makes a new model call.

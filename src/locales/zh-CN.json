@@ -34,5 +34,14 @@
   "clearHistory": "清除结果",
   "clearConfirm": "删除所有已保存的简报？",
   "cancel": "取消",
-  "sourceLimitNote": "最多读取 {{todos}} 项待办、{{calendar}} 项日程、{{cards}} 张卡片。"
+  "sourceLimitNote": "最多读取 {{todos}} 项待办、{{calendar}} 项日程、{{cards}} 张卡片。",
+  "defaultPrompt": "根据我今天的待办和日程，用三行告诉我今天最该先做的一件事、最容易忽略的一件事，以及一条具体建议。",
+  "errorPromptRequired": "请先填写提示词。",
+  "errorPromptTooLong": "提示词太长，请缩短到 {{limit}} 个字符以内。",
+  "errorPermissionsChanged": "数据权限已变更，请重试。",
+  "errorInputTooLarge": "交给 AI 的内容超出长度上限，可以关闭一些数据来源或缩短提示词。",
+  "errorTimeout": "AI 请求超时，请重试。",
+  "errorEmptyModel": "模型没有返回内容，可以再试一次。",
+  "errorRepeatedChanges": "设置连续变更了多次，请重试。",
+  "errorBusy": "另一个操作尚未完成，请稍后重试。"
 }
